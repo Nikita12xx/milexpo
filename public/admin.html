@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <title>Адміністрування виставок</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header></header>
+  <main class="two-col">
+    <form class="form-box" id="form">
+      <h2 id="formTitle">Нова виставка</h2>
+      <input type="hidden" id="id">
+      <label>Назва*</label><input id="name">
+      <label>Місто*</label><input id="city">
+      <label>Місце проведення</label><input id="venue">
+      <label>Категорія*</label>
+      <select id="category">
+        <option>Озброєння та військова техніка</option>
+        <option>Авіація та космос</option>
+        <option>Оборонна промисловість</option>
+        <option>Оборонні технології</option>
+      </select>
+      <label>Організатор</label><input id="organizer">
+      <label>Рік*</label><input id="year" type="number">
+      <label>Кількість учасників</label><input id="participants" type="number" min="0">
+      <label>Опис</label><textarea id="description" rows="3"></textarea>
+      <button type="submit">Зберегти</button>
+      <button type="button" class="secondary" id="cancel">Очистити форму</button>
+      <div class="msg" id="msg"></div>
+    </form>
+    <div>
+      <table>
+        <thead><tr><th>Назва</th><th>Місто</th><th>Рік</th><th>Учасн.</th><th>Дії</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </main>
+  <script src="common.js"></script>
+  <script>
+    renderHeader('admin.html');
+    if (Api.user().role !== 'admin') location.href = 'login.html';
+    const F = ['id', 'name', 'city', 'venue', 'category', 'organizer', 'year', 'participants', 'description'];
+    const $ = id => document.getElementById(id);
+    let cache = [];
+
+    async function load() {
+      cache = await Api.request('GET', '/api/exhibitions?sort=year&order=desc');
+      $('rows').innerHTML = cache.map(e => `
+        <tr><td>${esc(e.name)}</td><td>${esc(e.city)}</td><td>${e.year}</td><td>${e.participants}</td>
+        <td><button onclick="edit(${e.id})">Змінити</button>
+            <button class="danger" onclick="del(${e.id})">Видалити</button></td></tr>`).join('');
+    }
+    function edit(id) {
+      const e = cache.find(x => x.id === id);
+      F.forEach(f => $(f).value = e[f] ?? '');
+      $('formTitle').textContent = 'Редагування виставки';
+    }
+    function clearForm() {
+      F.forEach(f => { if (f !== 'category') $(f).value = ''; });
+      $('formTitle').textContent = 'Нова виставка';
+    }
+    async function del(id) {
+      if (!confirm('Видалити виставку?')) return;
+      await Api.request('DELETE', '/api/exhibitions/' + id);
+      load();
+    }
+    $('cancel').onclick = clearForm;
+    $('form').onsubmit = async ev => {
+      ev.preventDefault();
+      const body = {};
+      F.slice(1).forEach(f => body[f] = $(f).value);
+      try {
+        if ($('id').value) await Api.request('PUT', '/api/exhibitions/' + $('id').value, body);
+        else await Api.request('POST', '/api/exhibitions', body);
+        showMsg($('msg'), 'Дані збережено', true);
+        clearForm(); load();
+      } catch (e) { showMsg($('msg'), e.message, false); }
+    };
+    load();
+  </script>
+</body>
+</html>

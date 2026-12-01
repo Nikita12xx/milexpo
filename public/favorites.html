@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <title>Обрані виставки</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header></header>
+  <main>
+    <h2>Мої обрані виставки</h2>
+    <div class="grid" id="list"></div>
+  </main>
+  <script src="common.js"></script>
+  <script>
+    renderHeader('favorites.html');
+    if (!Api.token()) location.href = 'login.html';
+    async function load() {
+      const items = await Api.request('GET', '/api/favorites');
+      document.getElementById('list').innerHTML = items.length ? items.map(e => `
+        <div class="card">
+          <h3>${esc(e.name)}</h3>
+          <div class="meta">📍 ${esc(e.city)} · ${e.year} р.</div>
+          <div><span class="tag">${esc(e.category)}</span></div>
+          <p>${esc(e.description)}</p>
+          <div class="actions">
+            <a class="btn" href="exhibition.html?id=${e.id}">Детальніше</a>
+            <button class="danger" onclick="removeFav(${e.id})">Прибрати</button>
+          </div>
+        </div>`).join('') : '<div class="empty">Список обраного порожній</div>';
+    }
+    async function removeFav(id) { await Api.request('DELETE', '/api/favorites/' + id); load(); }
+    load();
+  </script>
+</body>
+</html>

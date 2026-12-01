@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Каталог військових виставок України</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header></header>
+  <section class="hero">
+    <h1>Найбільші військові виставки України</h1>
+    <p>Каталог міжнародних виставок, салонів і форумів оборонної промисловості</p>
+    <div class="stats" id="stats"></div>
+  </section>
+  <main>
+    <div class="toolbar">
+      <input id="search" placeholder="Пошук за назвою, описом або організатором…">
+      <select id="city"><option value="">Усі міста</option></select>
+      <select id="category"><option value="">Усі категорії</option></select>
+      <select id="sort">
+        <option value="year:desc">Спочатку новіші</option>
+        <option value="year:asc">Спочатку старші</option>
+        <option value="participants:desc">За кількістю учасників</option>
+        <option value="name:asc">За назвою (А–Я)</option>
+      </select>
+      <button id="reset" class="secondary">Скинути</button>
+    </div>
+    <div class="grid" id="list"></div>
+  </main>
+  <footer>RESTful-додаток на Node.js · Express · SQLite</footer>
+
+  <script src="common.js"></script>
+  <script>
+    renderHeader('index.html');
+    const $ = id => document.getElementById(id);
+
+    // Завантаження довідників для фільтрів і статистики
+    async function loadMeta() {
+      const m = await Api.request('GET', '/api/exhibitions/meta');
+      m.cities.forEach(c => $('city').add(new Option(c, c)));
+      m.categories.forEach(c => $('category').add(new Option(c, c)));
+      $('stats').innerHTML = `
+        <div class="stat"><b>${m.stats.total}</b>заходів у каталозі</div>
+        <div class="stat"><b>${m.stats.participants}</b>учасників-експонентів</div>
+        <div class="stat"><b>${m.stats.lastYear}</b>останній рік проведення</div>`;
+    }
+
+    // Завантаження списку виставок з урахуванням пошуку, фільтрів і сортування
+    async function loadList() {
+      const [sort, order] = $('sort').value.split(':');
+      const q = new URLSearchParams({ search: $('search').value, city: $('city').value,
+                                      category: $('category').value, sort, order });
+      const items = await Api.request('GET', '/api/exhibitions?' + q);
+      const logged = !!Api.token();
+      $('list').innerHTML = items.length ? items.map(e => `
+        <div class="card">
+          <h3>${esc(e.name)}</h3>
+          <div class="meta">📍 ${esc(e.city)} · ${e.year} р. · учасників: ${e.participants || '—'}</div>
+          <div><span class="tag">${esc(e.category)}</span></div>
+          <p>${esc(e.description)}</p>
+          <div class="actions">
+            <a class="btn" href="exhibition.html?id=${e.id}">Детальніше</a>
+            ${logged ? `<button class="secondary" onclick="addFav(${e.id})">★ В обране</button>` : ''}
+          </div>
+        </div>`).join('') : '<div class="empty">За вашим запитом нічого не знайдено</div>';
+    }
+
+    async function addFav(id) {
+      try { await Api.request('POST', '/api/favorites/' + id); alert('Додано в обране'); }
+      catch (e) { alert(e.message); }
+    }
+
+    ['search', 'city', 'category', 'sort'].forEach(id => $(id).addEventListener('input', loadList));
+    $('reset').onclick = () => { $('search').value = ''; $('city').value = ''; $('category').value = '';
+                                 $('sort').value = 'year:desc'; loadList(); };
+    loadMeta().then(loadList);
+  </script>
+</body>
+</html>

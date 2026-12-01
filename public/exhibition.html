@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <title>Виставка — детальна інформація</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header></header>
+  <main><div class="detail" id="detail">Завантаження…</div></main>
+  <script src="common.js"></script>
+  <script>
+    renderHeader('');
+    const id = new URLSearchParams(location.search).get('id');
+    Api.request('GET', '/api/exhibitions/' + id).then(e => {
+      document.title = e.name;
+      document.getElementById('detail').innerHTML = `
+        <h2>${esc(e.name)}</h2>
+        <span class="tag">${esc(e.category)}</span>
+        <dl>
+          <dt>Місто</dt><dd>${esc(e.city)}</dd>
+          <dt>Місце проведення</dt><dd>${esc(e.venue)}</dd>
+          <dt>Організатор</dt><dd>${esc(e.organizer)}</dd>
+          <dt>Рік проведення</dt><dd>${e.year}</dd>
+          <dt>Кількість учасників</dt><dd>${e.participants || 'немає даних'}</dd>
+          <dt>Опис</dt><dd>${esc(e.description)}</dd>
+        </dl>
+        <a class="btn" href="index.html">← До каталогу</a>`;
+    }).catch(err => {
+      document.getElementById('detail').innerHTML = `<div class="empty">${esc(err.message)}</div>`;
+    });
+  </script>
+</body>
+</html>
